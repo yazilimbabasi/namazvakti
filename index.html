@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Namaz Bakti</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#123b70">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{color-scheme:light;--ink:#172033;--muted:#65728a;--surface:rgba(255,255,255,.96);--line:#e5eaf2;--blue:#1769e0}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+  #map{height:100%;width:100%;background:#e8edf4}
+  .topbar{position:absolute;z-index:1100;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 150px));display:flex;gap:8px}
+  .search-wrap{position:relative;flex:1;min-width:0}
+  #searchForm{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 15px;background:var(--surface);border:1px solid rgba(220,226,236,.9);border-radius:15px;box-shadow:0 4px 18px rgba(20,35,60,.17)}
+  #placeSearch{width:100%;min-width:0;border:0;outline:0;background:transparent;font-size:15px;color:var(--ink)}
+  #searchButton{border:0;border-radius:11px;color:#fff;background:var(--blue);font-weight:650;padding:10px 14px;white-space:nowrap}
+  #locateButton{position:absolute;z-index:1100;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px;width:48px;height:48px;display:grid;place-items:center;font-size:22px;background:#fff;color:#1d3558;border:1px solid #e0e6ef;box-shadow:0 4px 18px rgba(20,35,60,.2);border-radius:14px}
+  button:disabled{opacity:.6}
+  #searchResults{display:none;position:absolute;top:calc(100% + 7px);left:0;right:0;max-height:min(55vh,390px);overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(20,35,60,.2);padding:5px}
+  #searchResults.open{display:block}
+  .search-result{display:block;width:100%;border:0;border-radius:9px;padding:11px 12px;background:#fff;text-align:left;color:var(--ink);font:inherit;font-size:13px;line-height:1.35}
+  .search-result small{display:block;color:var(--muted);margin-top:3px}
+  .search-foot{color:#7a8496;font-size:10px;padding:7px 11px 5px}
+  #hint{position:absolute;top:calc(env(safe-area-inset-top,0px) + 76px);left:50%;transform:translateX(-50%);z-index:900;background:rgba(255,255,255,.92);padding:8px 14px;border-radius:20px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.14);pointer-events:none;text-align:center;max-width:calc(100% - 28px)}
+  .w{min-width:225px;max-width:270px;line-height:1.5}
+  .w h3{margin:0 0 2px;font-size:15px}
+  .w .temp{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+  .w .row{font-size:13px;color:#333}
+  .w .coord{font-size:11px;color:#777;margin-top:6px}
+  .w .next{display:flex;justify-content:space-between;align-items:center;margin:8px 0;padding:8px 10px;border-radius:10px;background:#eaf2ff;font-size:12px;color:#1d3558}
+  .w .next b{font-size:15px;color:var(--blue);font-variant-numeric:tabular-nums}
+  .tg{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .t{display:flex;justify-content:space-between;padding:6px 9px;background:#f5f8fc;border-radius:9px;font-size:13px;border:2px solid transparent}
+  .t span{color:#53627a}.t.on{border-color:var(--blue);background:#eaf2ff}.t.on b{color:var(--blue)}
+  .more-button{display:block;width:100%;border:0;border-radius:9px;margin-top:10px;padding:10px 12px;background:#1769e0;color:#fff;font-size:13px;font-weight:700}
+  #forecastOverlay{position:fixed;inset:0;z-index:3000;display:none;overflow-y:auto;background:#f3f6fb;color:var(--ink)}
+  #forecastOverlay.visible{display:block}
+  .forecast-header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:14px;padding:calc(env(safe-area-inset-top,0px) + 17px) clamp(16px,4vw,42px) 17px;color:#fff;background:linear-gradient(115deg,#123b70,#1769c9 65%,#3286dc);box-shadow:0 3px 14px rgba(14,43,83,.2)}
+  .forecast-heading{min-width:0;flex:1}
+  #forecastTitle{margin:0;font-size:clamp(18px,3vw,25px);line-height:1.2;overflow-wrap:anywhere}
+  #forecastSubtitle{margin-top:5px;font-size:12px;opacity:.83}
+  #localClock{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #localClock strong{display:block;font-size:19px}
+  #localClock small{display:block;font-size:11px;opacity:.82}
+  #closeForecast{flex:0 0 auto;width:42px;height:42px;border:1px solid rgba(255,255,255,.3);border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:24px}
+  .forecast-content{width:min(1100px,100%);margin:0 auto;padding:22px clamp(12px,3vw,28px) 38px}
+  .forecast-intro{margin:0 0 14px;color:var(--muted);font-size:13px}
+  #forecastGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+  .day-card{min-width:0;padding:15px;border:1px solid #e3e9f2;border-radius:17px;background:#fff;box-shadow:0 3px 13px rgba(26,48,78,.06)}
+  .day-card.today{border-color:#1769e0;box-shadow:0 3px 16px rgba(23,105,224,.18)}
+  .day-title{font-weight:750;font-size:15px;margin-bottom:12px;text-transform:capitalize}
+  .periods{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  .period{min-width:0;padding:10px 6px;background:#f5f8fc;border-radius:12px;text-align:center}
+  .period-name{color:#53627a;font-size:12px;font-weight:700}
+  .period-temp{font-weight:750;font-size:20px;line-height:1.3;font-variant-numeric:tabular-nums}
+  .forecast-source{margin-top:18px;color:#818b9b;text-align:center;font-size:11px}
+  @media (max-width:620px){
+    .topbar{top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;transform:none;width:calc(100% - 74px)}
+    #locateButton{top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;width:46px;height:46px}
+    #hint{top:calc(env(safe-area-inset-top,0px) + 66px);font-size:12px}
+    .forecast-header{gap:9px;padding-left:12px;padding-right:12px}
+    #localClock strong{font-size:16px}#localClock small{font-size:9px}
+    #closeForecast{width:38px;height:38px}
+    #forecastGrid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="search-wrap">
+    <form id="searchForm" autocomplete="off">
+      <input id="placeSearch" type="search" placeholder="Dünya üzerinde şehir veya yer ara..." aria-label="Konum ara">
+      <button id="searchButton" type="submit">Ara</button>
+    </form>
+    <div id="searchResults"></div>
+  </div>
+</div>
+<button id="locateButton" type="button" title="Anlık konumuma git" aria-label="Anlık konumuma git">◎</button>
+<div id="hint">Namaz vakitlerini görmek için haritada bir noktaya dokun veya yukarıdan yer ara</div>
+<div id="map"></div>
+
+<section id="forecastOverlay" aria-hidden="true">
+  <header class="forecast-header">
+    <div class="forecast-heading">
+      <h1 id="forecastTitle">7 Günlük Namaz Vakitleri</h1>
+      <div id="forecastSubtitle">Diyanet yöntemi</div>
+    </div>
+    <div id="localClock"><strong>--:--:--</strong><small>Yerel saat</small></div>
+    <button id="closeForecast" type="button" aria-label="Kapat">×</button>
+  </header>
+  <main class="forecast-content">
+    <p class="forecast-intro">Vakitler seçilen konumun yerel saatine göredir.</p>
+    <div id="forecastGrid"></div>
+    <div class="forecast-source">Namaz vakitleri: Aladhan (Diyanet yöntemi) · Harita ve konum arama: OpenStreetMap</div>
+  </main>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+'use strict';
+const map=L.map('map',{worldCopyJump:true}).setView([39,35],4);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+
+const N=['İmsak','Güneş','Öğle','İkindi','Akşam','Yatsı'],K=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'];
+const $=id=>document.getElementById(id);
+let marker=null,sel=null,tz='Europe/Istanbul',days=[],searchTimer=null,searchId=0;
+
+const hm=t=>t.slice(0,5);
+const sec=t=>{const[a,b]=hm(t).split(':');return a*3600+b*60};
+const fmt=s=>[s/3600|0,(s%3600)/60|0,s%60].map(v=>String(v).padStart(2,'0')).join(':');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const kisa=n=>n?n.split(',').slice(0,2).join(','):'Seçilen nokta';
+
+// Nominatim için istekleri sıraya al (saniyede en fazla 1)
+let nq=Promise.resolve(),lastN=0;
+function nominatim(url){
+  const run=async()=>{
+    const w=Math.max(0,1100-(Date.now()-lastN));if(w)await new Promise(r=>setTimeout(r,w));
+    lastN=Date.now();
+    const r=await fetch(url,{headers:{Accept:'application/json'}});
+    if(!r.ok)throw new Error('Konum servisi yanıt vermedi.');return r.json();
+  };
+  const p=nq.then(run,run);nq=p.catch(()=>{});return p;
+}
+async function yerAdi(lat,lon){
+  try{
+    const q=new URLSearchParams({format:'jsonv2',zoom:'10','accept-language':'tr',lat,lon});
+    return (await nominatim('https://nominatim.openstreetmap.org/reverse?'+q)).display_name||null;
+  }catch(e){return null}
+}
+
+// Namaz vakitleri: tek seferde ay takvimi çekilir (7 ayrı istek yerine 1-2 istek), hata olursa tekrar dener
+async function jget(url){
+  for(let i=0;i<3;i++){
+    try{const r=await fetch(url);if(r.ok){const j=await r.json();if(j&&Array.isArray(j.data))return j.data}}catch(e){}
+    await new Promise(s=>setTimeout(s,700*(i+1)));
+  }
+  throw new Error('Namaz vakti servisi yanıt vermedi.');
+}
+const cal=(y,m,la,lo)=>jget(`https://api.aladhan.com/v1/calendar/${y}/${m}?latitude=${la}&longitude=${lo}&method=13`);
+async function vakitler(la,lo){
+  const d=new Date();
+  let m=await cal(d.getFullYear(),d.getMonth()+1,la,lo);
+  const zone=m[0].meta.timezone;
+  const [y,mo,da]=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).split('-').map(Number);
+  if(mo!==d.getMonth()+1||y!==d.getFullYear())m=await cal(y,mo,la,lo);
+  let out=m.slice(da-1);
+  if(out.length<7)out=out.concat(await cal(mo===12?y+1:y,mo===12?1:mo+1,la,lo));
+  return {zone,days:out.slice(0,7)};
+}
+
+function nowSec(){
+  const p=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date());
+  const g=t=>+p.find(x=>x.type===t).value;return g('hour')%24*3600+g('minute')*60+g('second');
+}
+function nextIdx(n){const t=days[0].timings;for(let i=0;i<6;i++)if(sec(t[K[i]])>n)return i;return -1}
+
+function tick(){
+  const d=new Date();
+  const clock=new Intl.DateTimeFormat('tr-TR',{timeZone:tz,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(d);
+  const date=new Intl.DateTimeFormat('tr-TR',{timeZone:tz,weekday:'long',day:'numeric',month:'long'}).format(d);
+  let zn=tz;try{zn=new Intl.DateTimeFormat('tr-TR',{timeZone:tz,timeZoneName:'short'}).formatToParts(d).find(p=>p.type==='timeZoneName').value}catch(e){}
+  if($('pClock'))$('pClock').textContent='🕌 '+clock;
+  if($('pDate'))$('pDate').textContent=date+' · '+zn;
+  $('localClock').innerHTML=`<strong>${clock}</strong><small>Yerel saat · ${esc(zn)}</small>`;
+  if(!days.length||!$('pNn'))return;
+  const n=nowSec(),i=nextIdx(n);let left;
+  if(i<0){$('pNn').textContent='Sıradaki: İmsak (yarın)';left=86400-n+sec(days[1].timings.Fajr)}
+  else{$('pNn').textContent='Sıradaki: '+N[i];left=sec(days[0].timings[K[i]])-n}
+  $('pNc').textContent=fmt(left);
+  document.querySelectorAll('.w .t').forEach((e,j)=>e.classList.toggle('on',j===(i<0?0:i)));
+}
+setInterval(tick,1000);
+
+function popupHtml(name,la,lo){
+  const t=days[0].timings;
+  return `<div class="w"><h3>${esc(kisa(name))}</h3>
+    <div class="temp" id="pClock">--:--:--</div><div class="row" id="pDate"></div>
+    <div class="next"><span id="pNn">—</span><b id="pNc">--:--:--</b></div>
+    <div class="tg">${N.map((n,i)=>`<div class="t"><span>${n}</span><b>${hm(t[K[i]])}</b></div>`).join('')}</div>
+    <div class="coord">${la}, ${lo}</div>
+    <button class="more-button" type="button" data-more="1">Daha çok göster · 7 günlük vakitler</button></div>`;
+}
+
+async function goster(lat,lng,known=null){
+  const la=Number(lat.toFixed(4)),lo=Number(lng.toFixed(4));
+  sel={lat:la,lon:lo,name:known||'Seçilen nokta'};
+  if(marker)map.removeLayer(marker);
+  marker=L.marker([la,lo]).addTo(map).bindPopup('<div class="w">Namaz vakitleri yükleniyor...</div>').openPopup();
+  const cur=marker;
+  try{
+    const [v,addr]=await Promise.all([vakitler(la,lo),known?Promise.resolve(known):yerAdi(la,lo)]);
+    if(marker!==cur)return;
+    tz=v.zone;days=v.days;sel.name=addr||'Seçilen nokta';
+    cur.setPopupContent(popupHtml(sel.name,la,lo));cur.openPopup();tick();
+  }catch(e){
+    console.error(e);
+    if(marker===cur)cur.setPopupContent('<div class="w">Namaz vakitleri alınamadı. İnternet bağlantını kontrol edip tekrar dokun.</div>');
+  }
+}
+map.on('click',e=>{const p=map.wrapLatLng(e.latlng);goster(p.lat,p.lng)});
+
+function tarihBasligi(s){
+  const [d,m,y]=s.split('-');
+  return new Intl.DateTimeFormat('tr-TR',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(`${y}-${m}-${d}T12:00:00Z`));
+}
+function haftalikGoster(){
+  if(!sel||!days.length)return;
+  $('forecastTitle').textContent=kisa(sel.name);
+  $('forecastSubtitle').textContent='7 günlük namaz vakitleri · Diyanet yöntemi';
+  $('forecastGrid').innerHTML=days.map((d,i)=>`
+    <article class="day-card${i===0?' today':''}">
+      <div class="day-title">${esc(tarihBasligi(d.date.gregorian.date))}${i===0?' · Bugün':''}</div>
+      <div class="periods">${N.map((n,j)=>`<div class="period"><div class="period-name">${n}</div><div class="period-temp">${hm(d.timings[K[j]])}</div></div>`).join('')}</div>
+    </article>`).join('');
+  $('forecastOverlay').classList.add('visible');$('forecastOverlay').setAttribute('aria-hidden','false');
+  $('forecastOverlay').scrollTop=0;tick();
+}
+function kapat(){$('forecastOverlay').classList.remove('visible');$('forecastOverlay').setAttribute('aria-hidden','true')}
+document.addEventListener('click',e=>{if(e.target.closest('[data-more]'))haftalikGoster()});
+$('closeForecast').addEventListener('click',kapat);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')kapat()});
+
+function konumaGit(){
+  const b=$('locateButton'),h=$('hint');
+  if(!('geolocation' in navigator)){h.textContent='Bu cihaz konum özelliğini desteklemiyor.';return}
+  b.disabled=true;b.textContent='…';h.textContent='Anlık konumun alınıyor...';
+  navigator.geolocation.getCurrentPosition(p=>{
+    const {latitude,longitude}=p.coords;
+    map.setView([latitude,longitude],11);goster(latitude,longitude);
+    h.textContent='Anlık konumun haritada gösteriliyor';b.disabled=false;b.textContent='◎';
+  },err=>{
+    h.textContent=err.code===1?'Konum izni verilmedi. Ayarlardan konum iznini açabilirsin.':'Konum alınamadı. Haritadan bir nokta seçebilir veya yer arayabilirsin.';
+    b.disabled=false;b.textContent='◎';
+  },{enableHighAccuracy:false,timeout:12000,maximumAge:60000});
+}
+$('locateButton').addEventListener('click',konumaGit);
+
+const si=$('placeSearch'),sr=$('searchResults'),sb=$('searchButton');
+function listeKapat(){sr.classList.remove('open');sr.innerHTML=''}
+function listeGoster(pl){
+  if(!pl.length){sr.innerHTML='<div class="search-foot">Sonuç bulunamadı. Farklı bir isim deneyebilirsin.</div>';sr.classList.add('open');return}
+  sr.innerHTML=pl.map((p,i)=>`<button type="button" class="search-result" data-i="${i}">${esc((p.display_name||'').split(',').slice(0,2).join(','))}<small>${esc(p.display_name||'İsimsiz konum')}</small></button>`).join('')+'<div class="search-foot">Arama: OpenStreetMap Nominatim</div>';
+  sr.classList.add('open');sr._pl=pl;
+}
+async function ara(q){
+  const id=++searchId;sb.disabled=true;sb.textContent='...';
+  try{
+    const p=new URLSearchParams({q,format:'jsonv2',limit:'6',addressdetails:'1','accept-language':'tr'});
+    const r=await nominatim('https://nominatim.openstreetmap.org/search?'+p);
+    if(id===searchId)listeGoster(r);
+  }catch(e){
+    if(id===searchId){sr.innerHTML='<div class="search-foot">Arama yapılamadı. Biraz sonra tekrar dene.</div>';sr.classList.add('open')}
+  }finally{if(id===searchId){sb.disabled=false;sb.textContent='Ara'}}
+}
+$('searchForm').addEventListener('submit',e=>{e.preventDefault();const q=si.value.trim();if(q.length<2){si.focus();return}ara(q)});
+si.addEventListener('input',()=>{clearTimeout(searchTimer);const q=si.value.trim();if(q.length<3){listeKapat();return}searchTimer=setTimeout(()=>ara(q),750)});
+sr.addEventListener('click',e=>{
+  const b=e.target.closest('[data-i]');if(!b)return;
+  const p=sr._pl?.[Number(b.dataset.i)];if(!p)return;
+  const name=p.display_name||'Seçilen nokta';listeKapat();
+  si.value=name.split(',').slice(0,2).join(',');
+  map.setView([+p.lat,+p.lon],11);goster(+p.lat,+p.lon,name);
+});
+document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))listeKapat()});
+
+// Açılışta otomatik konuma git
+if('geolocation' in navigator){
+  navigator.geolocation.getCurrentPosition(p=>{
+    const {latitude,longitude}=p.coords;
+    map.setView([latitude,longitude],10);goster(latitude,longitude);
+    $('hint').textContent='Namaz vakitlerini görmek için haritada başka bir noktaya da dokunabilirsin';
+  },()=>{$('hint').textContent='Konum alınamadı. Haritadan bir nokta seç veya üstteki arama çubuğunu kullan.'},{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
+}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
