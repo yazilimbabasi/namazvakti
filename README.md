@@ -1,4 +1,4 @@
-# Namaz Bakti
+# Namaz Vakti
 Haritadan yer seç, namaz vakitlerini gör (Diyanet yöntemi, aladhan.com API).
 
 ## Web sitesi (GitHub Pages)
